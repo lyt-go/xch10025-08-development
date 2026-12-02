@@ -5,6 +5,7 @@
       <nav class="nav-list">
         <RouterLink to="/" class="nav-item">运营概览</RouterLink>
         <RouterLink to="/cross-links" class="nav-item">数据链路</RouterLink>
+        <RouterLink to="/patrol-workbench" class="nav-item">巡护工作台</RouterLink>
         <RouterLink v-for="item in navItems" :key="item.path" :to="item.path" class="nav-item">
           {{ item.label }}
         </RouterLink>
@@ -13,10 +14,12 @@
         <span class="role-label">当前角色</span>
         <select v-model="currentRole" class="role-picker">
           <option value="">生态系统管理员</option>
-          <option value="张凤龙">张凤龙（生态学家）</option>
-          <option value="李雪茹">李雪茹（生态学家）</option>
+          <option value="张凤龙">张凤龙（保管员）</option>
+          <option value="李雪茹">李雪茹（接班巡护）</option>
+          <option value="刘洋">刘洋（现场检修员）</option>
           <option value="王国栋">王国栋（数据分析师）</option>
           <option value="陈小东">陈小东（野外考察）</option>
+          <option value="扎西">扎西（巡护员）</option>
         </select>
       </div>
     </aside>
@@ -57,6 +60,9 @@ const navItems = [
   { label: "研究成果", path: "/research_output" },
   { label: "威胁评估", path: "/threat_assessment" },
   { label: "装备管理", path: "/equipment_mgmt" },
+  { label: "归还凭据", path: "/equipment_return" },
+  { label: "装备交接单", path: "/equipment_handover" },
+  { label: "检修凭据", path: "/equipment_inspection" },
   { label: "公众宣教", path: "/public_education" },
   { label: "合作项目", path: "/cooperation_project" },
   { label: "数据分析", path: "/data_analysis" },

@@ -5,7 +5,8 @@ export type EntryRow = {
   status: string
   pending: boolean
   abnormal: boolean
-  [field: string]: string | number | boolean
+  allowed_actions?: string[]
+  [field: string]: string | number | boolean | string[] | undefined
 }
 
 export type ModuleMeta = {
@@ -31,6 +32,7 @@ export type PageResult = {
 export type ActionResult = {
   ok: boolean
   message: string
+  entry?: EntryRow | null
 }
 
 export type OverviewResult = {

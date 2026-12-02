@@ -1,4 +1,4 @@
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 
 import {
   createEntry,
@@ -12,10 +12,12 @@ import type { EntryRow } from '@/data/types'
 export const availableRoles = ['张凤龙', '李雪茹', '陈小东', '王国栋', '刘洋', '扎西']
 
 export const roleModules: Record<string, string[]> = {
-  '张凤龙': ['species_register', 'tracking_device', 'location_record', 'migration_track', 'rescue_record', 'population_census', 'habitat_survey', 'annual_summary', 'data_analysis', 'equipment_mgmt', 'genetic_sample', 'public_education', 'cooperation_project', 'photo_archive', 'research_output'],
-  '李雪茹': ['species_register', 'tracking_device', 'behavior_observe', 'population_census', 'habitat_survey', 'patrol_record', 'threat_assessment', 'genetic_sample', 'public_education', 'cooperation_project', 'research_output'],
+  '张凤龙': ['species_register', 'tracking_device', 'location_record', 'migration_track', 'rescue_record', 'population_census', 'habitat_survey', 'annual_summary', 'data_analysis', 'equipment_mgmt', 'equipment_return', 'equipment_handover', 'equipment_inspection', 'genetic_sample', 'public_education', 'cooperation_project', 'photo_archive', 'research_output'],
+  '李雪茹': ['species_register', 'tracking_device', 'behavior_observe', 'population_census', 'habitat_survey', 'patrol_record', 'threat_assessment', 'equipment_handover', 'equipment_return', 'equipment_inspection', 'genetic_sample', 'public_education', 'cooperation_project', 'research_output'],
   '陈小东': ['species_register', 'habitat_survey', 'population_census', 'patrol_record', 'threat_assessment', 'public_education', 'data_analysis', 'research_output'],
   '王国栋': ['species_register', 'tracking_device', 'migration_track', 'behavior_observe', 'habitat_survey', 'population_census', 'patrol_record', 'threat_assessment', 'public_education', 'photo_archive', 'research_output', 'cooperation_project', 'annual_summary'],
+  '刘洋': ['equipment_inspection', 'equipment_handover', 'equipment_return', 'patrol_record', 'tracking_device'],
+  '扎西': ['patrol_record', 'equipment_handover', 'equipment_return', 'behavior_observe'],
 }
 
 const linkMap: Record<string, { module: string; label: string }[]> = {
@@ -52,6 +54,26 @@ const linkMap: Record<string, { module: string; label: string }[]> = {
   patrol_record: [
     { module: 'threat_assessment', label: '威胁评估' },
     { module: 'public_education', label: '公众宣教' },
+  ],
+  equipment_mgmt: [
+    { module: 'equipment_handover', label: '装备交接单' },
+    { module: 'equipment_return', label: '归还凭据' },
+    { module: 'equipment_inspection', label: '检修凭据' },
+    { module: 'patrol_record', label: '巡护记录' },
+  ],
+  equipment_handover: [
+    { module: 'equipment_mgmt', label: '装备管理' },
+    { module: 'equipment_return', label: '归还凭据' },
+    { module: 'equipment_inspection', label: '检修凭据' },
+    { module: 'patrol_record', label: '巡护记录' },
+  ],
+  equipment_return: [
+    { module: 'equipment_mgmt', label: '装备管理' },
+    { module: 'equipment_handover', label: '装备交接单' },
+  ],
+  equipment_inspection: [
+    { module: 'equipment_handover', label: '装备交接单' },
+    { module: 'equipment_mgmt', label: '装备管理' },
   ],
   threat_assessment: [
     { module: 'patrol_record', label: '巡护记录' },
@@ -110,7 +132,11 @@ export function useWorkbench(moduleKey: () => string) {
   const createValues = ref<Record<string, string>>({})
   const createWarnings = ref<Record<string, string>>({})
   const expandedRow = ref<EntryRow | null>(null)
-  const currentRole = ref('')
+  const lastMessage = ref('')
+  // 全局当前角色（App.vue provide），未提供时退化为本页选择。
+  const globalRole = inject<{ value: string } | null>('currentRole', null)
+  const localRole = ref('')
+  const currentRole = computed(() => globalRole?.value ?? localRole.value)
 
   const canCreate = computed(() => {
     if (!currentRole.value) return true
@@ -160,6 +186,9 @@ export function useWorkbench(moduleKey: () => string) {
   }
 
   function getAvailableActions(row: EntryRow): string[] {
+    // 装备链模块按“谁能办、当前状态能办什么”返回 allowed_actions；
+    // 其余模块继续沿用状态顺序的通用判断。
+    if (Array.isArray(row.allowed_actions)) return row.allowed_actions
     const current = String(row.status)
     const allActions = meta.value.actions
     const targets = meta.value.actionTargets
@@ -197,7 +226,7 @@ export function useWorkbench(moduleKey: () => string) {
     const current = ++requestNumber
     errorMessage.value = ''
     try {
-      const payload = await listEntries(meta.value.key, filters.value)
+      const payload = await listEntries(meta.value.key, filters.value, currentRole.value)
       if (current !== requestNumber) return
       rows.value = payload.items
       total.value = payload.total
@@ -235,7 +264,7 @@ export function useWorkbench(moduleKey: () => string) {
     creating.value = true
     errorMessage.value = ''
     try {
-      const result = await createEntry(meta.value.key, createValues.value)
+      const result = await createEntry(meta.value.key, createValues.value, currentRole.value)
       if (!result.ok) throw new Error(result.message)
       showCreate.value = false
       await reload()
@@ -249,8 +278,9 @@ export function useWorkbench(moduleKey: () => string) {
   async function runAction(action: string, row: EntryRow) {
     errorMessage.value = ''
     try {
-      const result = await applyAction(meta.value.key, Number(row.id), action)
+      const result = await applyAction(meta.value.key, Number(row.id), action, currentRole.value)
       if (!result.ok) throw new Error(result.message)
+      lastMessage.value = result.message
       await reload()
     } catch (error) {
       errorMessage.value = error instanceof Error ? error.message : '操作失败'
@@ -259,6 +289,7 @@ export function useWorkbench(moduleKey: () => string) {
 
   onMounted(reload)
   watch(moduleKey, reload)
+  watch(currentRole, reload)
 
   return {
     meta,
@@ -273,6 +304,8 @@ export function useWorkbench(moduleKey: () => string) {
     createWarnings,
     expandedRow,
     currentRole,
+    localRole,
+    lastMessage,
     canCreate,
     crossRefs,
     stats,

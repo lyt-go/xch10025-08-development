@@ -3,7 +3,7 @@
     <header class="page-head">
       <div>
         <h2>数据链路总览</h2>
-        <p class="page-desc">展示18个业务模块之间的8条跨模块数据链路，每条链路关联多个模块</p>
+        <p class="page-desc">展示22个业务模块之间的8条跨模块数据链路，每条链路关联多个模块</p>
       </div>
     </header>
 
@@ -81,6 +81,8 @@ const nodeLabels: Record<string, string> = {
   population_census: '种群普查', patrol_record: '巡护记录',
   threat_assessment: '威胁评估', public_education: '公众宣教',
   equipment_mgmt: '装备管理', behavior_observe: '行为观测',
+  equipment_return: '归还凭据', equipment_handover: '装备交接单',
+  equipment_inspection: '检修凭据',
   habitat_survey: '栖息地调查', photo_archive: '影像档案',
   research_output: '研究成果', cooperation_project: '合作项目',
   data_analysis: '数据分析', annual_summary: '年度总结',
@@ -106,7 +108,7 @@ async function loadData() {
 
     // 构建上下游关系
     const mods = new Set<string>()
-    for (const l of data.links) mods.add(...l.nodes)
+    for (const l of data.links) for (const node of l.nodes) mods.add(node)
     const snapList: Snap[] = []
     for (const mod of mods) {
       const up: string[] = []

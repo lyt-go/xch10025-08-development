@@ -7,7 +7,7 @@
       </div>
       <div class="page-actions">
         <select v-model="currentRole" class="role-select">
-          <option value="">全部角色</option>
+          <option value="">生态系统管理员</option>
           <option v-for="r in availableRoles" :key="r" :value="r">{{ r }}</option>
         </select>
         <button class="btn primary" data-testid="open-create" type="button" @click="openCreate" :disabled="!canCreate">
@@ -146,6 +146,7 @@
 
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
+      <span v-if="lastMessage" class="ok-text" data-testid="last-message">{{ lastMessage }}</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
     </footer>
   </section>
@@ -160,7 +161,7 @@ const {
   createValues, createWarnings, expandedRow, currentRole, canCreate, crossRefs,
   stats, statusSummary, getRowRefs, toggleRowRefs, getAvailableActions,
   isWarnAction, isActionDisabled, onFieldChange, resetFilters, exportRows,
-  openCreate, submitCreate, runAction,
+  openCreate, submitCreate, runAction, lastMessage, reload,
 } = useWorkbench(() => props.moduleKey)
 </script>
 
@@ -246,6 +247,7 @@ const {
 .ref-status { color: #94a3b8; }
 .action-warn { color: #b42318 !important; }
 .action-disabled { opacity: 0.4; cursor: not-allowed; }
+.ok-text { color: #166534; }
 .field-warn { color: #b45309; font-weight: normal; }
 .legend-item { margin-right: 12px; color: #94a3b8; font-size: 12px; }
 .legend-active { color: #1f2937; font-weight: 500; }

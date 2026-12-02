@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 
 from app.schemas import ActionPayload, ActionResult, EntryPayload, PageResult
 from app.services import service_for
+from app.services.base import CURRENT_ACTOR, CURRENT_EXTRA
 
 router = APIRouter(prefix="/api", tags=["业务资源"])
 
@@ -19,6 +20,14 @@ def require_service(module: str):
     if service is None:
         raise HTTPException(status_code=404, detail=f"未知业务模块：{module}")
     return service
+
+
+def actor_from_request(request: Request) -> str:
+    """操作人优先取请求头，其次取查询参数；缺省留空由领域服务拒绝。"""
+    return (
+        request.headers.get("X-Actor", "").strip()
+        or request.query_params.get("actor", "").strip()
+    )
 
 
 @router.get("/{module}", response_model=PageResult[dict])
@@ -37,7 +46,9 @@ def list_entries(
         if key in service.LIST_FIELDS and value.strip()
     }
     items, total = service.list_entries(
-        filters=filters, keyword=keyword, status=status, page=page, size=size)
+        filters=filters, keyword=keyword, status=status, page=page, size=size,
+        actor=actor_from_request(request),
+    )
     return PageResult(items=items, total=total, page=page, size=size)
 
 
@@ -57,7 +68,7 @@ def export_entries(
     items, _ = service.list_entries(
         filters=filters, keyword=keyword, status=status, page=1, size=1_000_000)
     output = io.StringIO()
-    output.write("\ufeff")
+    output.write("﻿")
     writer = csv.writer(output, lineterminator="\n")
     writer.writerow(["id", *service.LIST_FIELDS, "status"])
     for item in items:
@@ -74,9 +85,9 @@ def export_entries(
 
 
 @router.get("/{module}/{entry_id}", response_model=dict)
-def get_entry(module: str, entry_id: int) -> dict[str, Any]:
+def get_entry(module: str, entry_id: int, request: Request) -> dict[str, Any]:
     service = require_service(module)
-    entry = service.get_entry(entry_id)
+    entry = service.get_entry(entry_id, actor=actor_from_request(request))
     if entry is None:
         raise HTTPException(status_code=404, detail=f"{service.ENTITY} {entry_id} 不存在或已归档")
     return entry
@@ -92,7 +103,19 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
 
 
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
-def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
+def run_action(
+    module: str, entry_id: int, payload: ActionPayload, request: Request
+) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
+    actor = (payload.actor or "").strip() or actor_from_request(request)
+    extra = dict(payload.extra)
+    if payload.remark:
+        extra.setdefault("remark", payload.remark)
+    actor_token = CURRENT_ACTOR.set(actor)
+    extra_token = CURRENT_EXTRA.set(extra)
+    try:
+        entry, message = service.run_action(entry_id, payload.action.strip())
+    finally:
+        CURRENT_EXTRA.reset(extra_token)
+        CURRENT_ACTOR.reset(actor_token)
     return ActionResult(ok=entry is not None, message=message, entry=entry)

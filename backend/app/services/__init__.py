@@ -16,6 +16,9 @@ from app.services.photo_archive import PhotoArchiveService
 from app.services.research_output import ResearchOutputService
 from app.services.threat_assessment import ThreatAssessmentService
 from app.services.equipment_mgmt import EquipmentMgmtService
+from app.services.equipment_return import EquipmentReturnService
+from app.services.equipment_handover import EquipmentHandoverService
+from app.services.equipment_inspection import EquipmentInspectionService
 from app.services.public_education import PublicEducationService
 from app.services.cooperation_project import CooperationProjectService
 from app.services.data_analysis import DataAnalysisService
@@ -36,6 +39,9 @@ SERVICES: dict[str, BaseModuleService] = {
     "research_output": ResearchOutputService(),
     "threat_assessment": ThreatAssessmentService(),
     "equipment_mgmt": EquipmentMgmtService(),
+    "equipment_return": EquipmentReturnService(),
+    "equipment_handover": EquipmentHandoverService(),
+    "equipment_inspection": EquipmentInspectionService(),
     "public_education": PublicEducationService(),
     "cooperation_project": CooperationProjectService(),
     "data_analysis": DataAnalysisService(),

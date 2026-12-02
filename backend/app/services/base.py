@@ -1,9 +1,14 @@
 """模块服务基类：共享查询、登记、动作和统计骨架；支持跨模块数据验证。"""
 from __future__ import annotations
 
+from contextvars import ContextVar
 from typing import Any
 
 from app.store import store
+
+# 动作请求的上下文：当前操作人和附加参数（如检修地点、变更原因）。
+CURRENT_ACTOR: ContextVar[str] = ContextVar("module_actor", default="")
+CURRENT_EXTRA: ContextVar[dict[str, Any]] = ContextVar("module_action_extra", default={})
 
 
 class BaseModuleService:
@@ -15,6 +20,8 @@ class BaseModuleService:
     ACTION_RULES: dict[str, str] = {}
     NEGATIVE_ACTIONS: list[str] = []
     ACTION_HOLD = None
+    # 额外参与一个动作写入的模块；为它们加锁保证跨模块写入原子。
+    ACTION_MODULES: list[str] = []
 
     # 跨模块验证：{目标字段: (来源模块, 来源字段, 状态条件)}
     CROSS_VALIDATE: dict[str, tuple[str, str, list[str] | None]] = {}
@@ -29,6 +36,7 @@ class BaseModuleService:
         status: str | None = None,
         page: int = 1,
         size: int = 20,
+        actor: str | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
         rows = list(store.rows(self.MODULE))
         for field, expected in (filters or {}).items():
@@ -46,7 +54,7 @@ class BaseModuleService:
         start = (page - 1) * size
         return rows[start:start + size], total
 
-    def get_entry(self, entry_id: int) -> dict[str, Any] | None:
+    def get_entry(self, entry_id: int, actor: str | None = None) -> dict[str, Any] | None:
         return store.find(self.MODULE, entry_id)
 
     def create_entry(self, values: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
@@ -99,7 +107,8 @@ class BaseModuleService:
         return errors
 
     def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
-        with store.edit(self.MODULE):
+        modules = [self.MODULE, *self.ACTION_MODULES]
+        with store.edit_modules(modules):
             return self._run_action(entry_id, action)
 
     def _run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
